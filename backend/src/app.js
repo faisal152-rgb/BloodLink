@@ -28,14 +28,11 @@ const inventoryRoutes = require('./routes/inventory');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+const CLIENT_URL = process.env.CLIENT_URL;
 
 app.set('trust proxy', 1);
 
 const allowedOrigins = [
-  'https://bloodlink-donation.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:3000',
   process.env.CLIENT_URL ? process.env.CLIENT_URL.replace(/\/$/, '') : null,
 ].filter(Boolean);
 
@@ -83,7 +80,7 @@ app.use((req, res, next) => {
 // ─── Session (backed by Redis) ────────────────────────────────────────────────
 app.use(session({
   store: new RedisStore({ client: redisClient, prefix: 'sess:' }),
-  secret: process.env.JWT_SECRET || 'bloodlink_session_secret',
+  secret: process.env.JWT_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: { secure: process.env.NODE_ENV === 'production', maxAge: 60 * 60 * 1000 },
