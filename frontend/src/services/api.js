@@ -1,11 +1,7 @@
 import axios from 'axios';
 
 export const API_BASE_URL = 
-  import.meta.env.VITE_API_BASE_URL || 
-  import.meta.env.VITE_API_URL || 
-  (import.meta.env.PROD 
-    ? 'https://bloodlink-oo9q.onrender.com/api' 
-    : 'http://localhost:5000/api');
+  import.meta.env.VITE_API_BASE_URL';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -15,10 +11,36 @@ const api = axios.create({
   },
 });
 
-// Request Interceptor: Automatically attach the access token to every request
+// In-memory access token storage (never persisted to localStorage)
+let inMemoryToken = null;
+
+export const setAccessToken = (token) => {
+  inMemoryToken = token || null;
+};
+
+export const getAccessToken = () => inMemoryToken;
+
+export const clearAuthMemory = () => {
+  inMemoryToken = null;
+};
+
+export const refreshAccessToken = async () => {
+  const res = await axios.post(
+    `${API_BASE_URL}/auth/refreshtoken`,
+    {},
+    { withCredentials: true }
+  );
+  const newToken = res.data.accessToken || res.data.token;
+  if (newToken) {
+    setAccessToken(newToken);
+  }
+  return newToken;
+};
+
+// Request Interceptor: Automatically attach the in-memory access token to every request
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('bloodlinkToken');
+    const token = getAccessToken();
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }
@@ -61,24 +83,16 @@ api.interceptors.response.use(
 
       try {
         // The refreshtoken cookie is sent automatically (withCredentials: true)
-        const res = await axios.post(
-          `${API_BASE_URL}/auth/refreshtoken`,
-          {},
-          { withCredentials: true }
-        );
-        const newToken = res.data.accessToken || res.data.token;
+        const newToken = await refreshAccessToken();
         if (newToken) {
-          localStorage.setItem('bloodlinkToken', newToken);
-          api.defaults.headers['Authorization'] = `Bearer ${newToken}`;
           originalRequest.headers['Authorization'] = `Bearer ${newToken}`;
           processQueue(null, newToken);
           return api(originalRequest);
         }
       } catch (refreshError) {
         processQueue(refreshError, null);
-        // Refresh failed — clear stale auth and let the caller handle it
-        localStorage.removeItem('bloodlinkToken');
-        localStorage.removeItem('bloodlinkUser');
+        // Refresh failed — clear stale in-memory auth and let the caller handle it
+        clearAuthMemory();
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
@@ -92,6 +106,7 @@ api.interceptors.response.use(
 // Auth
 export const login = (credentials) => api.post('/auth/login', credentials);
 export const register = (userData) => api.post('/auth/register', userData);
+export const logout = () => api.post('/auth/logout');
 // Note: backend expects capital 'E' in Email
 export const verifyOtp = ({ otp, email }) => api.post('/auth/verifyotp', { otp, Email: email });
 
