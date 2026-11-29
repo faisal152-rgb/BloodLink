@@ -1,6 +1,6 @@
 const { Worker } = require("bullmq");
-const connectRedis = require("../../config/redis");
-const sendEmail = require("../../service/EmailOtp");
+const connectRedis = require("../config/redis");
+const sendEmail = require("../service/EmailOtp");
 
 const emailWorker = new Worker(
   "emailQueue",
