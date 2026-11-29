@@ -1,5 +1,5 @@
 const Notification = require('../models/Notification');
-const sendEmail = require('../services/EmailOtp');
+const {sendEmail} = require('../services/EmailOtp');
 
 const escapeHtml = (value = '') => String(value)
   .replace(/&/g, '&amp;')
