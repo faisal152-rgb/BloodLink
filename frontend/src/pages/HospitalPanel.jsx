@@ -245,9 +245,10 @@ const HospitalPanel = ({ userData, onLogout, onRefreshUserData }) => {
       setProfileStatus({ message: 'Profile updated successfully! ✨', type: 'success' });
       setIsEditingProfile(false);
 
-      // Update local storage to keep session in sync
-      const updatedUser = { ...userData, ...resp.data };
-      localStorage.setItem('bloodlinkUser', JSON.stringify(updatedUser));
+      // Refresh in-memory user data if callback is provided
+      if (onRefreshUserData) {
+        await onRefreshUserData();
+      }
 
       // In a more complex app, you'd trigger a re-fetch or clear a cache.
       // For now we'll just show the success status.
