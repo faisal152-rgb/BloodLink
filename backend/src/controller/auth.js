@@ -51,12 +51,29 @@ const resolveRoleFromEmail = (email) => {
 };
 
 // ─── Helper: send token redirect to frontend ─────────────────────────────────
-const sendTokenRedirect = async (res, user) => {
+const sendTokenRedirect = async (res, user, req) => {
   try {
     await sendWelcomeMessages(user);
   } catch (error) {
     console.error('Welcome notification/email delivery failed:', error);
   }
+
+  const refreshtoken = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "7d" });
+  const refreshTokenHash = crypto.createHash("sha256").update(refreshtoken).digest("hex");
+
+  await sessionModel.create({
+    user: user._id,
+    refreshTokenHash,
+    ip: req?.ip,
+    userAgent: req?.headers?.["user-agent"],
+  });
+
+  res.cookie("refreshtoken", refreshtoken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
 
   const accesstoken = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "15m" });
   const params = new URLSearchParams({
