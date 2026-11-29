@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircle, XCircle, Loader } from 'lucide-react';
+import { setAccessToken } from '../services/api';
 
 /**
  * OAuthCallback - handles the redirect from the backend after social login.
@@ -40,9 +41,8 @@ const OAuthCallback = ({ onLogin }) => {
         phone:        searchParams.get('phone') || '',
       };
 
-      // Persist token
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
+      // Store token in memory only
+      setAccessToken(token);
 
       setStatus('success');
       setMsg(`Welcome, ${user.name}! Redirecting to dashboard...`);
