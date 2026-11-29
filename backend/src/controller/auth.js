@@ -8,7 +8,7 @@ const otpModel = require('../models/Otp');
 const sessionModel = require('../models/session');
 const { generateOtp, getOtpHtml } = require('../utils/generateOtp');
 const crypto = require('crypto');
-const { sendEmail } = require('../services/EmailOtp');
+const sendEmail = require('../services/EmailOtp');
 const { sendWelcomeMessages } = require('../utils/welcome');
 
 async function sendVerificationOtp(user) {
