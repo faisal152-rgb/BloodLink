@@ -200,7 +200,10 @@ const AuthPage = ({ onLogin }) => {
     switchMode(true);
   };
 
-  const handleOAuthLogin = (url) => { window.location.href = url; };
+  const handleOAuthLogin = (url) => {
+    const separator = url.includes('?') ? '&' : '?';
+    window.location.href = `${url}${separator}role=${encodeURIComponent(role)}`;
+  };
 
   return (
     <section className="section login-section">
