@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+
+import React, { useState, useEffect, useCallback } from 'react';
+
 import Layout from './components/layout/Layout';
 import Home from './pages/Home';
 import Donors from './pages/Donors';
@@ -8,219 +10,400 @@ import ControlPanel from './pages/adminpanel';
 import HospitalPanel from './pages/HospitalPanel';
 import BloodBankPanel from './pages/BloodBankPanel';
 import Profile from './pages/Profile';
+
 import * as api from './services/api';
 
-const getUserRole = (user) => (
-  typeof user?.role === 'string' ? user.role.trim().toLowerCase() : 'donor'
-);
-
-// Helper: Map URL pathname to internal section
-const pathToSection = (path) => {
-  const cleanPath = (path || window.location.pathname).toLowerCase().replace(/\/$/, '') || '/';
-  if (['/login', '/auth', '/register', '/signin'].includes(cleanPath)) return 'auth_login';
-  if (cleanPath === '/request') return 'request';
-  if (['/donor', '/donors'].includes(cleanPath)) return 'donors';
-  if (cleanPath === '/profile') return 'profile';
-  if (['/controlpanel', '/admin', '/dashboard'].includes(cleanPath)) return 'controlpanel';
-  return 'home';
+// Normalize user role
+const getUserRole = (user) => {
+  return typeof user?.role === 'string'
+    ? user.role.trim().toLowerCase()
+    : 'donor';
 };
 
-// Helper: Map internal section to URL pathname
+const ADMIN_ROLES = ['admin', 'hospital', 'bloodbank'];
+
+// URL to section mapping
+const pathToSection = (path) => {
+  const cleanPath =
+    (path || '/').toLowerCase().replace(/\/+$/, '') || '/';
+
+  const routes = {
+    '/': 'home',
+    '/home': 'home',
+    '/login': 'auth_login',
+    '/auth': 'auth_login',
+    '/register': 'auth_login',
+    '/signin': 'auth_login',
+    '/request': 'request',
+    '/donor': 'donors',
+    '/donors': 'donors',
+    '/profile': 'profile',
+    '/controlpanel': 'controlpanel',
+    '/admin': 'controlpanel',
+    '/dashboard': 'controlpanel',
+  };
+
+  return routes[cleanPath] || 'home';
+};
+
+// Section to URL mapping
 const sectionToPath = (section) => {
-  switch (section) {
-    case 'auth_login': return '/login';
-    case 'request': return '/request';
-    case 'donors': return '/donor';
-    case 'profile': return '/profile';
-    case 'controlpanel': return '/controlpanel';
-    case 'home':
-    default:
-      return '/home';
-  }
+  const routes = {
+    home: '/',
+    auth_login: '/login',
+    request: '/request',
+    donors: '/donor',
+    profile: '/profile',
+    controlpanel: '/controlpanel',
+  };
+
+  return routes[section] || '/';
 };
 
 function App() {
-  const [activeSection, setActiveSection] = useState(() => {
-    // Map current URL in the browser to section (kept in memory)
-    const fromUrl = pathToSection(window.location.pathname);
-    if (window.location.pathname !== '/' && window.location.pathname !== '') {
-      return fromUrl;
-    }
-    return 'home';
-  });
+  const [activeSection, setActiveSection] = useState(() =>
+    pathToSection(window.location.pathname)
+  );
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userData, setUserData] = useState(null);
   const [donors, setDonors] = useState([]);
 
-  // Check URL pathname and OAuth Callback on mount
-  useEffect(() => {
-    // Check for OAuth Callback parameters in URL: /auth/callback?accesstoken=...
-    const urlParams = new URLSearchParams(window.location.search);
-    const token = urlParams.get('accesstoken');
-
-    if (token) {
-      const user = {
-        id: urlParams.get('id'),
-        name: urlParams.get('name'),
-        email: urlParams.get('email'),
-        role: getUserRole({ role: urlParams.get('role') }),
-        avatar: urlParams.get('avatar'),
-        hospitalName: urlParams.get('hospitalName'),
-        phone: urlParams.get('phone'),
-        verified: urlParams.get('verified') === 'true',
-      };
-
-      api.setAccessToken(token);
-      setIsLoggedIn(true);
-      setUserData(user);
-
-      const target = ['admin', 'hospital', 'bloodbank'].includes(getUserRole(user)) ? 'controlpanel' : 'profile';
-      navigateTo(target);
-    } else {
-      // Restore session into memory using httpOnly refresh token cookie
-      api.refreshAccessToken()
-        .then(async (newToken) => {
-          if (!newToken) return;
-          const res = await api.getCurrentUser();
-          const freshUser = res.data?.user || res.data;
-          if (freshUser) {
-            const normalizedUser = { ...freshUser, role: getUserRole(freshUser) };
-            setIsLoggedIn(true);
-            setUserData(normalizedUser);
-
-            const section = pathToSection(window.location.pathname);
-            if (section === 'home') {
-              navigateTo(getUserRole(normalizedUser) === 'donor' ? 'profile' : 'controlpanel');
-            }
-          }
-        })
-        .catch(() => {
-          api.clearAuthMemory();
-          setIsLoggedIn(false);
-          setUserData(null);
-        });
-    }
-
-    fetchDonors();
-
-    // Listen to browser Back / Forward buttons
-    const handlePopState = () => {
-      const target = pathToSection(window.location.pathname);
-      setActiveSection(target);
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  // Sync URL whenever activeSection changes (state kept in memory)
-  const navigateTo = (section) => {
+  // Navigation
+  const navigateTo = useCallback((section) => {
     setActiveSection(section);
 
     const targetPath = sectionToPath(section);
+
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
     }
-  };
 
-  const fetchDonors = async () => {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    });
+  }, []);
+
+  // Fetch approved donors
+  const fetchDonors = useCallback(async () => {
     try {
       const res = await api.getDonors();
-      const donorsList = Array.isArray(res.data) ? res.data : (res.data?.donors || []);
-      setDonors(donorsList.filter(d => d.status === 'approved'));
+
+      const donorsList = Array.isArray(res.data)
+        ? res.data
+        : res.data?.donors || [];
+
+      setDonors(
+        donorsList.filter(
+          (donor) => donor.status === 'approved'
+        )
+      );
     } catch (error) {
-      console.error("Error fetching donors:", error);
+      console.error('Error fetching donors:', error);
     }
-  };
+  }, []);
 
-  const handleNavItemClick = (key) => {
-    navigateTo(key);
+  // Refresh authenticated user
+  const refreshUserData = useCallback(async () => {
+    try {
+      const res = await api.getCurrentUser();
 
-    const scrollId = key === 'donors' ? 'donors' : key;
-    if (['home', 'donors', 'request'].includes(key)) {
-      document.getElementById(scrollId)?.scrollIntoView({ behavior: 'smooth' });
+      const updatedUser = res.data?.user || res.data;
+
+      if (updatedUser) {
+        const normalizedUser = {
+          ...updatedUser,
+          role: getUserRole(updatedUser),
+        };
+
+        setUserData(normalizedUser);
+      }
+    } catch (error) {
+      console.error('Error refreshing user data:', error);
     }
-  };
+  }, []);
 
-  const handleFindDonor = () => handleNavItemClick('donors');
-  const handleRequestBlood = () => handleNavItemClick('request');
+  // Login handler
+  const handleLogin = useCallback((data, token) => {
+    const normalizedUser = {
+      ...data,
+      role: getUserRole(data),
+    };
 
-  const handleLogin = (data, token) => {
-    const normalizedUser = { ...data, role: getUserRole(data) };
     if (token) {
       api.setAccessToken(token);
     }
+
     setIsLoggedIn(true);
     setUserData(normalizedUser);
 
-    if (['admin', 'hospital', 'bloodbank'].includes(getUserRole(normalizedUser))) {
+    if (ADMIN_ROLES.includes(normalizedUser.role)) {
       navigateTo('controlpanel');
     } else {
       navigateTo('profile');
     }
-  };
+  }, [navigateTo]);
 
-  const handleLogout = () => {
-    api.logout().catch(() => {});
+  // Logout handler
+  const handleLogout = useCallback(() => {
+    api.logout().catch((error) => {
+      console.error('Logout error:', error);
+    });
+
     api.clearAuthMemory();
+
     setIsLoggedIn(false);
     setUserData(null);
+
     navigateTo('home');
-  };
+  }, [navigateTo]);
 
-  const refreshUserData = async () => {
-    try {
-      const res = await api.getCurrentUser();
-      const updatedUser = res.data?.user || res.data;
-      if (updatedUser) {
-        const normalizedUser = { ...updatedUser, role: getUserRole(updatedUser) };
-        setUserData(normalizedUser);
-      }
-    } catch (error) {
-      console.error("Error refreshing user data:", error);
-    }
-  };
+  // Restore authentication and handle OAuth callback
+  useEffect(() => {
+    let mounted = true;
 
-  const renderSection = () => {
-    if (activeSection === 'auth_login') {
-      return <AuthPage onLogin={handleLogin} />;
-    }
-    if (activeSection === 'controlpanel' && isLoggedIn) {
-      const role = getUserRole(userData);
-      if (role === 'hospital') {
-        return <HospitalPanel onLogout={handleLogout} userData={userData} onRefreshDonors={fetchDonors} onRefreshUserData={refreshUserData} />;
+    const initializeApp = async () => {
+      try {
+        const urlParams = new URLSearchParams(
+          window.location.search
+        );
+
+        const token = urlParams.get('accesstoken');
+
+        // Google OAuth callback
+        if (token) {
+          const user = {
+            id: urlParams.get('id'),
+            name: urlParams.get('name'),
+            email: urlParams.get('email'),
+            role: getUserRole({
+              role: urlParams.get('role'),
+            }),
+            avatar: urlParams.get('avatar'),
+            hospitalName: urlParams.get('hospitalName'),
+            phone: urlParams.get('phone'),
+            verified: urlParams.get('verified') === 'true',
+          };
+
+          api.setAccessToken(token);
+
+          if (mounted) {
+            setIsLoggedIn(true);
+            setUserData(user);
+
+            navigateTo(
+              ADMIN_ROLES.includes(user.role)
+                ? 'controlpanel'
+                : 'profile'
+            );
+          }
+
+          // Remove sensitive OAuth parameters from URL
+          window.history.replaceState(
+            null,
+            '',
+            sectionToPath(
+              ADMIN_ROLES.includes(user.role)
+                ? 'controlpanel'
+                : 'profile'
+            )
+          );
+
+          return;
+        }
+
+        // Restore session using HTTP-only refresh cookie
+        const newToken = await api.refreshAccessToken();
+
+        if (!mounted || !newToken) return;
+
+        const res = await api.getCurrentUser();
+
+        const freshUser = res.data?.user || res.data;
+
+        if (!freshUser) return;
+
+        const normalizedUser = {
+          ...freshUser,
+          role: getUserRole(freshUser),
+        };
+
+        if (mounted) {
+          setIsLoggedIn(true);
+          setUserData(normalizedUser);
+
+          const currentSection = pathToSection(
+            window.location.pathname
+          );
+
+          if (currentSection === 'home') {
+            navigateTo(
+              ADMIN_ROLES.includes(normalizedUser.role)
+                ? 'controlpanel'
+                : 'profile'
+            );
+          }
+        }
+      } catch (error) {
+        console.error('Authentication restoration failed:', error);
+
+        api.clearAuthMemory();
+
+        if (mounted) {
+          setIsLoggedIn(false);
+          setUserData(null);
+        }
       }
-      if (role === 'bloodbank') {
-        return <BloodBankPanel onLogout={handleLogout} userData={userData} onRefreshDonors={fetchDonors} onRefreshUserData={refreshUserData} />;
-      }
-      if (role === 'admin') {
-        return <ControlPanel onLogout={handleLogout} userData={userData} onRefreshDonors={fetchDonors} onRefreshUserData={refreshUserData} />;
-      }
-      return <Profile userData={userData} onLogout={handleLogout} />;
-    }
-    if (activeSection === 'profile') {
-      if (isLoggedIn) {
-        return <Profile userData={userData} onLogout={handleLogout} />;
-      }
-      return <AuthPage onLogin={handleLogin} />;
-    }
-    if (activeSection === 'donors') {
-      return (
-        <>
-          <Home onFindDonor={handleFindDonor} onRequestBlood={handleRequestBlood} />
-          <Donors donors={donors} />
-          <Request isLoggedIn={isLoggedIn} setActiveSection={navigateTo} />
-        </>
+    };
+
+    initializeApp();
+    fetchDonors();
+
+    // Browser Back / Forward navigation
+    const handlePopState = () => {
+      setActiveSection(
+        pathToSection(window.location.pathname)
       );
+    };
+
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      mounted = false;
+
+      window.removeEventListener(
+        'popstate',
+        handlePopState
+      );
+    };
+  }, [fetchDonors, navigateTo]);
+
+  // Navigation handlers
+  const handleNavItemClick = (key) => {
+    navigateTo(key);
+
+    if (['home', 'donors', 'request'].includes(key)) {
+      const scrollId = key === 'donors' ? 'donors' : key;
+
+      setTimeout(() => {
+        document.getElementById(scrollId)?.scrollIntoView({
+          behavior: 'smooth',
+        });
+      }, 100);
     }
-    // Default home
-    return (
-      <>
-        <Home onFindDonor={handleFindDonor} onRequestBlood={handleRequestBlood} />
-        <Donors donors={donors} />
-        <Request isLoggedIn={isLoggedIn} setActiveSection={navigateTo} />
-      </>
-    );
+  };
+
+  const handleFindDonor = () => {
+    handleNavItemClick('donors');
+  };
+
+  const handleRequestBlood = () => {
+    handleNavItemClick('request');
+  };
+
+  // Render role-based dashboard
+  const renderDashboard = () => {
+    const role = getUserRole(userData);
+
+    const dashboardProps = {
+      onLogout: handleLogout,
+      userData,
+      onRefreshDonors: fetchDonors,
+      onRefreshUserData: refreshUserData,
+    };
+
+    switch (role) {
+      case 'hospital':
+        return <HospitalPanel {...dashboardProps} />;
+
+      case 'bloodbank':
+        return <BloodBankPanel {...dashboardProps} />;
+
+      case 'admin':
+        return <ControlPanel {...dashboardProps} />;
+
+      default:
+        return (
+          <Profile
+            userData={userData}
+            onLogout={handleLogout}
+          />
+        );
+    }
+  };
+
+  // Render application sections
+  const renderSection = () => {
+    switch (activeSection) {
+      case 'auth_login':
+        return <AuthPage onLogin={handleLogin} />;
+
+      case 'profile':
+        return isLoggedIn
+          ? (
+              <Profile
+                userData={userData}
+                onLogout={handleLogout}
+              />
+            )
+          : <AuthPage onLogin={handleLogin} />;
+
+      case 'controlpanel':
+        return isLoggedIn
+          ? renderDashboard()
+          : <AuthPage onLogin={handleLogin} />;
+
+      case 'request':
+        return (
+          <>
+            <Home
+              onFindDonor={handleFindDonor}
+              onRequestBlood={handleRequestBlood}
+            />
+
+            <Request
+              isLoggedIn={isLoggedIn}
+              setActiveSection={navigateTo}
+            />
+          </>
+        );
+
+      case 'donors':
+        return (
+          <>
+            <Home
+              onFindDonor={handleFindDonor}
+              onRequestBlood={handleRequestBlood}
+            />
+
+            <Donors donors={donors} />
+
+            <Request
+              isLoggedIn={isLoggedIn}
+              setActiveSection={navigateTo}
+            />
+          </>
+        );
+
+      case 'home':
+      default:
+        return (
+          <>
+            <Home
+              onFindDonor={handleFindDonor}
+              onRequestBlood={handleRequestBlood}
+            />
+
+            <Donors donors={donors} />
+
+            <Request
+              isLoggedIn={isLoggedIn}
+              setActiveSection={navigateTo}
+            />
+          </>
+        );
+    }
   };
 
   return (
@@ -228,7 +411,7 @@ function App() {
       activeSection={activeSection}
       setActiveSection={navigateTo}
       isLoggedIn={isLoggedIn}
-      isAdmin={isLoggedIn}
+      isAdmin={getUserRole(userData) === 'admin'}
       onLogout={handleLogout}
       userData={userData}
       onAdminClick={() => navigateTo('auth_login')}
