@@ -41,13 +41,12 @@ const sectionToPath = (section) => {
 
 function App() {
   const [activeSection, setActiveSection] = useState(() => {
-    // 1. First priority: current URL in the browser
+    // Map current URL in the browser to section (kept in memory)
     const fromUrl = pathToSection(window.location.pathname);
     if (window.location.pathname !== '/' && window.location.pathname !== '') {
       return fromUrl;
     }
-    // 2. Second priority: saved section
-    return localStorage.getItem('bloodlinkActiveSection') || 'home';
+    return 'home';
   });
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -56,10 +55,6 @@ function App() {
 
   // Check URL pathname and OAuth Callback on mount
   useEffect(() => {
-    // Ensure any legacy persisted auth data is removed from localStorage
-    localStorage.removeItem('bloodlinkToken');
-    localStorage.removeItem('bloodlinkUser');
-
     // Check for OAuth Callback parameters in URL: /auth/callback?accesstoken=...
     const urlParams = new URLSearchParams(window.location.search);
     const token = urlParams.get('accesstoken');
@@ -95,7 +90,7 @@ function App() {
             setUserData(normalizedUser);
 
             const section = pathToSection(window.location.pathname);
-            if (section === 'home' && !localStorage.getItem('bloodlinkActiveSection')) {
+            if (section === 'home') {
               navigateTo(getUserRole(normalizedUser) === 'donor' ? 'profile' : 'controlpanel');
             }
           }
@@ -118,10 +113,9 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Sync URL and localStorage whenever activeSection changes
+  // Sync URL whenever activeSection changes (state kept in memory)
   const navigateTo = (section) => {
     setActiveSection(section);
-    localStorage.setItem('bloodlinkActiveSection', section);
 
     const targetPath = sectionToPath(section);
     if (window.location.pathname !== targetPath) {
@@ -172,9 +166,6 @@ function App() {
     setIsLoggedIn(false);
     setUserData(null);
     navigateTo('home');
-
-    localStorage.removeItem('bloodlinkToken');
-    localStorage.removeItem('bloodlinkUser');
   };
 
   const refreshUserData = async () => {
