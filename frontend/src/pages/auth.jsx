@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { UserCircle, AlertCircle, LogIn, UserPlus, Droplet, Building2, CheckCircle, Mail, ArrowLeft } from 'lucide-react';
 import '../styles/auth.css';
 import * as api from '../services/api';
@@ -202,7 +203,8 @@ const AuthPage = ({ onLogin }) => {
 
   const handleOAuthLogin = (url) => {
     const separator = url.includes('?') ? '&' : '?';
-    window.location.href = `${url}${separator}role=${encodeURIComponent(role)}`;
+    const dest = `${url}${separator}role=${encodeURIComponent(role)}`;
+    window.location.assign(dest);
   };
 
   return (
