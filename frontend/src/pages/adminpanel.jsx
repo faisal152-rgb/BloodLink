@@ -1424,31 +1424,26 @@ const AdminManagement = ({ onRefreshUserData }) => {
 };
 
 // ============ SETTINGS COMPONENT ============
-const Settings = () => {
-  const [settings, setSettings] = useState({
-    siteName: 'BloodLink',
-    contactEmail: 'contact@bloodlink.pk',
-    contactPhone: '+92-300-1234567',
-    smsAPI: 'Twilio',
-    emailAPI: 'SendGrid',
-    enableNotifications: true,
-    enableEmergencyBroadcast: true,
-  });
-  const [settingsMessage, setSettingsMessage] = useState('');
+let inMemorySettings = {
+  siteName: 'BloodLink',
+  contactEmail: 'contact@bloodlink.pk',
+  contactPhone: '+92-300-1234567',
+  smsAPI: 'Twilio',
+  emailAPI: 'SendGrid',
+  enableNotifications: true,
+  enableEmergencyBroadcast: true,
+};
 
-  useEffect(() => {
-    const savedSettings = localStorage.getItem('bloodlinkSettings');
-    if (savedSettings) {
-      setSettings(JSON.parse(savedSettings));
-    }
-  }, []);
+const Settings = () => {
+  const [settings, setSettings] = useState(inMemorySettings);
+  const [settingsMessage, setSettingsMessage] = useState('');
 
   const handleSettingChange = (key, value) => {
     setSettings({ ...settings, [key]: value });
   };
 
   const handleSaveSettings = () => {
-    localStorage.setItem('bloodlinkSettings', JSON.stringify(settings));
+    inMemorySettings = { ...settings };
     setSettingsMessage('Settings saved successfully.');
     setTimeout(() => setSettingsMessage(''), 3000);
     console.log('Settings saved:', settings);
