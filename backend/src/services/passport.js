@@ -31,9 +31,10 @@ const resolveRole = (email, verified) => {
 
 // ─── Common OAuth Handler ────────────────────────────────
 
-const authenticateUser = async (profile, provider) => {
+const authenticateUser = async (profile, provider, requestedRole) => {
   const providerId = `${provider}Id`;
   const email = profile.emails?.[0]?.value?.toLowerCase();
+  const safeRequestedRole = ['donor', 'hospital'].includes(requestedRole) ? requestedRole : null;
 
   // Only trust Google's explicit email verification claim.
   const verified =
@@ -44,7 +45,19 @@ const authenticateUser = async (profile, provider) => {
   // Find existing provider account.
   let user = await User.findOne({ [providerId]: profile.id });
 
-  if (user) return user;
+  if (user) {
+    // Allow switching between donor/hospital when explicitly selected during OAuth sign-in,
+    // without ever downgrading admin/bloodbank accounts.
+    if (
+      safeRequestedRole &&
+      ['donor', 'hospital'].includes(user.role) &&
+      user.role !== safeRequestedRole
+    ) {
+      user.role = safeRequestedRole;
+      await user.save();
+    }
+    return user;
+  }
 
   // Never automatically link accounts by email.
   if (email && await User.exists({ email })) {
@@ -55,13 +68,16 @@ const authenticateUser = async (profile, provider) => {
   const safeEmail =
     email || `oauth-${provider}-${profile.id}@users.invalid`;
 
+  const envRole = resolveRole(email, verified);
+  const finalRole = envRole !== 'donor' ? envRole : (safeRequestedRole || 'donor');
+
   return User.create({
     name: profile.displayName || `${provider} User`,
     email: safeEmail,
     [providerId]: profile.id,
     avatar: profile.photos?.[0]?.value,
     provider,
-    role: resolveRole(email, verified),
+    role: finalRole,
     Verified: verified,
   });
 };
@@ -89,14 +105,21 @@ const registerStrategy = (name, Strategy, options) => {
 
   passport.use(
     name,
-    new Strategy(options, async (accessToken, refreshToken, profile, done) => {
-      try {
-        const user = await authenticateUser(profile, name);
-        return done(null, user);
-      } catch (error) {
-        return done(error, null);
+    new Strategy(
+      { ...options, passReqToCallback: true },
+      async (req, accessToken, refreshToken, profile, done) => {
+        try {
+          const requestedRole = req.session?.oauthRole;
+          if (req.session) {
+            delete req.session.oauthRole;
+          }
+          const user = await authenticateUser(profile, name, requestedRole);
+          return done(null, user);
+        } catch (error) {
+          return done(error, null);
+        }
       }
-    })
+    )
   );
 
   console.info(`[OAuth] ${name} configured`);
@@ -138,3 +161,4 @@ registerStrategy('twitter', TwitterStrategy, {
 });
 
 module.exports = passport;
+
