@@ -27,6 +27,7 @@ const adminRoutes = require('./routes/admin');
 const inventoryRoutes = require('./routes/inventory');
 
 const app = express();
+const PORT = process.env.SERVER_URL;
 const CLIENT_URL = process.env.CLIENT_URL;
 
 app.set('trust proxy', 1);
