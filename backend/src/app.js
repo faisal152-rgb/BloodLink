@@ -119,7 +119,7 @@ app.use((req, res, next) => {
 app.use(
   session({
     store: new RedisStore({
-      client: redisClient,
+      client: redisClient.sessionClient,
       prefix: "sess:",
     }),
     secret: process.env.SESSION_SECRET || process.env.JWT_SECRET,
