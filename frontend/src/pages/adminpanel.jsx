@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -39,11 +39,7 @@ const Dashboard = () => {
   });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
-
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
       const [statsRes, recentRes, requestsRes] = await Promise.all([
@@ -62,7 +58,11 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
 
   const stats = [
     { label: 'Total Donors', value: dashboardData.totalDonors, icon: Users, color: '#0d6efd' },
@@ -192,11 +192,7 @@ const DonorManagement = () => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newDonor, setNewDonor] = useState({ name: '', bloodGroup: 'A+', location: '', contact: '', type: 'unpaid' });
 
-  useEffect(() => {
-    fetchDonors();
-  }, []);
-
-  const fetchDonors = async () => {
+  const fetchDonors = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.getDonors();
@@ -207,7 +203,11 @@ const DonorManagement = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchDonors();
+  }, [fetchDonors]);
 
   const filteredDonors = (Array.isArray(donors) ? donors : []).filter(d => {
     const matchSearch = d.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -525,11 +525,7 @@ const BloodRequestsManagement = () => {
   const [newRequest, setNewRequest] = useState({ patient: '', bloodGroup: 'A+', hospital: '', urgency: 'normal', units: 1 });
   const [requestMessage, setRequestMessage] = useState('');
 
-  useEffect(() => {
-    fetchRequests();
-  }, []);
-
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.getBloodRequests();
@@ -540,7 +536,11 @@ const BloodRequestsManagement = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchRequests();
+  }, [fetchRequests]);
 
   const filteredRequests = (Array.isArray(requests) ? requests : []).filter(r => {
     const matchUrgency = filterUrgency === 'all' || r.urgency === filterUrgency;
@@ -769,11 +769,7 @@ const LocationManagement = () => {
   const [newCity, setNewCity] = useState('');
   const [locationMessage, setLocationMessage] = useState('');
 
-  useEffect(() => {
-    fetchLocations();
-  }, []);
-
-  const fetchLocations = async () => {
+  const fetchLocations = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.getLocations();
@@ -784,7 +780,11 @@ const LocationManagement = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchLocations();
+  }, [fetchLocations]);
 
   const handleAddLocation = async () => {
     if (!newCity.trim()) {
@@ -886,11 +886,7 @@ const NotificationsSystem = () => {
   const [notificationTitle, setNotificationTitle] = useState('');
   const [notificationTarget, setNotificationTarget] = useState('all');
 
-  useEffect(() => {
-    fetchNotifications();
-  }, []);
-
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.getNotifications();
@@ -901,7 +897,11 @@ const NotificationsSystem = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
 
   const handleSendNotification = async () => {
     const message = notificationText.trim();
@@ -1058,11 +1058,7 @@ const AdminManagement = ({ onRefreshUserData }) => {
   const [adminMessage, setAdminMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchAdmins();
-  }, []);
-
-  const fetchAdmins = async () => {
+  const fetchAdmins = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.getAdmins();
@@ -1074,7 +1070,11 @@ const AdminManagement = ({ onRefreshUserData }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchAdmins();
+  }, [fetchAdmins]);
 
   const handleAddAdmin = async () => {
     setError('');
@@ -1423,8 +1423,8 @@ const AdminManagement = ({ onRefreshUserData }) => {
   );
 };
 
-// ============ SETTINGS COMPONENT ============
-let inMemorySettings = {
+// Module-level settings store (kept outside component intentionally)
+const inMemorySettings = {
   siteName: 'BloodLink',
   contactEmail: 'contact@bloodlink.pk',
   contactPhone: '+92-300-1234567',
@@ -1439,11 +1439,11 @@ const Settings = () => {
   const [settingsMessage, setSettingsMessage] = useState('');
 
   const handleSettingChange = (key, value) => {
-    setSettings({ ...settings, [key]: value });
+    setSettings(prev => ({ ...prev, [key]: value }));
   };
 
   const handleSaveSettings = () => {
-    inMemorySettings = { ...settings };
+    Object.assign(inMemorySettings, settings);
     setSettingsMessage('Settings saved successfully.');
     setTimeout(() => setSettingsMessage(''), 3000);
     console.log('Settings saved:', settings);
@@ -1543,7 +1543,7 @@ const Settings = () => {
 };
 
 // ============ MAIN ADMIN PANEL COMPONENT ============
-const AdminPanel = ({ onLogout, userData, onRefreshUserData }) => {
+const AdminPanel = ({ onLogout: _onLogout, userData: _userData, onRefreshUserData }) => {
   const [activeTab, setActiveTab] = useState('dashboard');
 
   const adminTabs = [
