@@ -1,4 +1,9 @@
-const {app} = require('./src/app');
-app.listen(process.env.SERVER_URL, () => {
-    console.log(`Server running on SERVER_URL ${process.env.SERVER_URL}`);
+require("dotenv").config();
+
+const { app } = require("./src/app");
+
+const PORT = process.env.PORT;
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`BloodLink API running on port ${PORT}`);
 });
