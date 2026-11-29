@@ -104,15 +104,18 @@ const registerStrategy = (name, Strategy, options) => {
 
 // ─── Google ──────────────────────────────────────────────
 
-registerStrategy('google', GoogleStrategy, {
+const googleCallbackURL = process.env.GOOGLE_CALLBACK_URL;
+
+console.log("[Google OAuth] Callback URL:", googleCallbackURL);
+
+registerStrategy("google", GoogleStrategy, {
   clientID: process.env.GOOGLE_CLIENT_ID,
   clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-  callbackURL: process.env.GOOGLE_CALLBACK_URL,
-  scope: ['profile', 'email'],
+  callbackURL: googleCallbackURL,
+  scope: ["profile", "email"],
   state: true,
-  proxy: process.env.NODE_ENV === 'production',
+  proxy: true,
 });
-
 // ─── Facebook ────────────────────────────────────────────
 
 registerStrategy('facebook', FacebookStrategy, {
