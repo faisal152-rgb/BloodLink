@@ -12,6 +12,10 @@ redisClient.on('error', (err) => console.error('Redis error:', err.message));
 // Dedicated node-redis client required by connect-redis v10+
 const sessionClient = createClient({
     url: process.env.REDIS_URL,
+    socket: {
+        connectTimeout: 20000,
+        reconnectStrategy: (retries) => Math.min(retries * 500, 5000),
+    },
 });
 
 sessionClient.on('connect', () => console.log('Session Redis connected'));
