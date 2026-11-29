@@ -11,7 +11,7 @@ const cookieParser = require('cookie-parser');
 const passport = require('./services/passport');
 const connectDB = require('./config/db');
 const { startKeepAlive, stopKeepAlive } = require('./utils/keepAlive');
-require('./utils/emailworker');
+require('./utils/emailWorker');
 // Models
 const User = require('./models/User');
 const Donor = require('./models/Donor');
