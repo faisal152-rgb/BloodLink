@@ -11,14 +11,7 @@ const ROLE_CONFIG = {
 };
 
 const Profile = ({ userData, onLogout }) => {
-  const [currentUserData, setCurrentUserData] = useState(() => {
-    if (userData && userData.role) return userData;
-    try {
-      const stored = localStorage.getItem('bloodlinkUser');
-      if (stored) return JSON.parse(stored);
-    } catch (e) {}
-    return userData;
-  });
+  const [currentUserData, setCurrentUserData] = useState(userData);
 
   // Sync state if userData prop updates
   useEffect(() => {
@@ -74,9 +67,8 @@ const Profile = ({ userData, onLogout }) => {
       const res = await api.updateProfile(payload);
       const updatedUser = res.data?.user || res.data;
 
-      // persist to localstorage and refresh local state
+      // Refresh in-memory state
       setCurrentUserData(updatedUser);
-      localStorage.setItem('bloodlinkUser', JSON.stringify(updatedUser));
       setUpdateMessage('Profile updated successfully.');
       setPasswordState(''); // clear the password field after applying
     } catch (err) {
