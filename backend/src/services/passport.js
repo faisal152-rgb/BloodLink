@@ -109,10 +109,23 @@ const registerStrategy = (name, Strategy, options) => {
       { ...options, passReqToCallback: true },
       async (req, accessToken, refreshToken, profile, done) => {
         try {
-          const requestedRole = req.session?.oauthRole;
-          if (req.session) {
-            delete req.session.oauthRole;
+          // Try to decode role from state parameter first (survives OAuth round-trip)
+          let requestedRole = null;
+          const rawState = req.query?.state;
+          if (rawState) {
+            try {
+              const decoded = JSON.parse(Buffer.from(rawState, 'base64url').toString());
+              if (['donor', 'hospital'].includes(decoded?.role)) {
+                requestedRole = decoded.role;
+              }
+            } catch (_) { /* ignore malformed state */ }
           }
+          // Fall back to session if state didn't carry the role
+          if (!requestedRole && req.session?.oauthRole) {
+            requestedRole = req.session.oauthRole;
+          }
+          if (req.session) delete req.session.oauthRole;
+
           const user = await authenticateUser(profile, name, requestedRole);
           return done(null, user);
         } catch (error) {
@@ -161,4 +174,3 @@ registerStrategy('twitter', TwitterStrategy, {
 });
 
 module.exports = passport;
-
