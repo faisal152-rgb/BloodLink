@@ -149,7 +149,6 @@ registerStrategy("google", GoogleStrategy, {
   clientSecret: process.env.GOOGLE_CLIENT_SECRET,
   callbackURL: googleCallbackURL,
   scope: ["profile", "email"],
-  state: true,
   proxy: true,
 });
 // ─── Facebook ────────────────────────────────────────────
@@ -159,7 +158,6 @@ registerStrategy('facebook', FacebookStrategy, {
   clientSecret: process.env.FACEBOOK_APP_SECRET,
   callbackURL: process.env.FACEBOOK_CALLBACK_URL,
   profileFields: ['id', 'displayName', 'emails', 'photos'],
-  state: true,
   proxy: process.env.NODE_ENV === 'production',
 });
 
