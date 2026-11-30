@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback } from 'react';
 
 import Layout from './components/layout/Layout';
@@ -66,6 +65,7 @@ function App() {
   );
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
   const [userData, setUserData] = useState(null);
   const [donors, setDonors] = useState([]);
 
@@ -254,6 +254,10 @@ function App() {
           setIsLoggedIn(false);
           setUserData(null);
         }
+      } finally {
+        if (mounted) {
+          setAuthLoading(false);
+        }
       }
     };
 
@@ -334,12 +338,37 @@ function App() {
   };
 
   // Render application sections
+  const renderAuthLoader = () => (
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: '60vh',
+      gap: '12px',
+      color: '#6c757d',
+      fontSize: '0.95rem',
+    }}>
+      <div style={{
+        width: '36px',
+        height: '36px',
+        border: '3px solid #f1f3f5',
+        borderTopColor: '#dc3545',
+        borderRadius: '50%',
+        animation: 'spin 0.8s linear infinite',
+      }} />
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <span>Restoring session...</span>
+    </div>
+  );
+
   const renderSection = () => {
     switch (activeSection) {
       case 'auth_login':
-        return <AuthPage onLogin={handleLogin} />;
+        return authLoading ? renderAuthLoader() : <AuthPage onLogin={handleLogin} />;
 
       case 'profile':
+        if (authLoading) return renderAuthLoader();
         return isLoggedIn
           ? (
               <Profile
@@ -350,6 +379,7 @@ function App() {
           : <AuthPage onLogin={handleLogin} />;
 
       case 'controlpanel':
+        if (authLoading) return renderAuthLoader();
         return isLoggedIn
           ? renderDashboard()
           : <AuthPage onLogin={handleLogin} />;
@@ -411,6 +441,7 @@ function App() {
       activeSection={activeSection}
       setActiveSection={navigateTo}
       isLoggedIn={isLoggedIn}
+      authLoading={authLoading}
       isAdmin={getUserRole(userData) === 'admin'}
       onLogout={handleLogout}
       userData={userData}
