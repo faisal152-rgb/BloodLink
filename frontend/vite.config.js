@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
       host: true,
       proxy: {
         "/api": {
-           target: 'https://bloodlink-oo9q.onrender.com',
+           target: env.VITE_API_BASE_URL,
           changeOrigin: true,
         },
       },
