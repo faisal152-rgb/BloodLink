@@ -10,7 +10,7 @@ const ROLE_CONFIG = {
   donor: { label: 'Donor', icon: User, color: '#6f42c1' },
 };
 
-const Navbar = ({ activeSection, setActiveSection, isLoggedIn, onLogout, userData, onNavItemClick }) => {
+const Navbar = ({ activeSection, setActiveSection, isLoggedIn, authLoading, onLogout, userData, onNavItemClick }) => {
   const [showMenu, setShowMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -79,7 +79,18 @@ const Navbar = ({ activeSection, setActiveSection, isLoggedIn, onLogout, userDat
 
         {/* Right side */}
         <div className="nav-actions">
-          {isLoggedIn ? (
+          {authLoading ? (
+            <a 
+              href="/request" 
+              className="nav-cta desktop-only" 
+              onClick={(e) => { 
+                e.preventDefault(); 
+                handleNavItemClick('request'); 
+              }}
+            >
+              Urgent Request
+            </a>
+          ) : isLoggedIn ? (
             <>
               {role === 'donor' && (
                 <NotificationBell target="donor" />
